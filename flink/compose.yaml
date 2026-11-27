@@ -1,0 +1,42 @@
+# Clúster mínimo de Apache Flink (modo sesión) + SQL Client
+# docker compose up -d                 -> Web UI en http://localhost:8081
+# docker compose run --rm sql-client   -> consola Flink SQL
+name: lab-reduced-flink
+x-flink: &flink
+  image: flink:1.20-java17
+  networks: [flink]
+  environment:
+    FLINK_PROPERTIES: |
+      jobmanager.rpc.address: jobmanager
+      rest.address: jobmanager
+      taskmanager.numberOfTaskSlots: 2
+      parallelism.default: 2
+      state.checkpoints.dir: file:///tmp/flink-checkpoints
+
+services:
+  jobmanager:
+    <<: *flink
+    hostname: jobmanager
+    command: jobmanager
+    ports:
+      - "8081:8081"
+
+  taskmanager:
+    <<: *flink
+    command: taskmanager
+    depends_on: [jobmanager]
+    deploy:
+      replicas: 2
+
+  sql-client:
+    <<: *flink
+    command: bin/sql-client.sh -i /sql/init.sql
+    depends_on: [jobmanager]
+    volumes:
+      - ./sql:/sql:ro
+    stdin_open: true
+    tty: true
+    profiles: [client]
+
+networks:
+  flink:
