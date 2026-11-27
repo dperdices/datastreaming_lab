@@ -1,0 +1,57 @@
+# Clúster mínimo de Apache Storm para la práctica
+# docker compose up -d   ->  UI en http://localhost:8080
+name: lab-reduced-storm
+services:
+  zookeeper:
+    image: zookeeper:3.9
+    restart: unless-stopped
+    networks: [storm]
+
+  nimbus:
+    image: storm:2.6.4
+    hostname: nimbus
+    command: storm nimbus --config /lab/storm.yaml
+    depends_on: [zookeeper]
+    restart: unless-stopped
+    volumes:
+      - ./storm.yaml:/lab/storm.yaml:ro
+      - ./topology:/topology
+    networks: [storm]
+
+  supervisor:
+    image: storm:2.6.4
+    command: storm supervisor --config /lab/storm.yaml
+    depends_on: [nimbus, zookeeper]
+    restart: unless-stopped
+    volumes:
+      - ./storm.yaml:/lab/storm.yaml:ro
+    networks: [storm]
+    deploy:
+      replicas: 2
+
+  ui:
+    image: storm:2.6.4
+    command: storm ui --config /lab/storm.yaml
+    depends_on: [nimbus]
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./storm.yaml:/lab/storm.yaml:ro
+    networks: [storm]
+
+  # Servicio auxiliar para compilar la topología sin instalar Java/Maven
+  builder:
+    image: maven:3.9-eclipse-temurin-17
+    working_dir: /topology
+    command: mvn -q -B package -DskipTests
+    volumes:
+      - ./topology:/topology
+      - m2:/root/.m2
+    profiles: [build]
+
+networks:
+  storm:
+
+volumes:
+  m2:
